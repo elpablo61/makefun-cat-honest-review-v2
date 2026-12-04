@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The honest review, in the cat's own first-person voice: one sentence,
@@ -16,11 +16,20 @@ if (chars < 1 || chars > 120 || ENTRY.trim().length === 0) {
 
 mkdirSync(outDir, { recursive: true });
 const tmp = join(outDir, `.entry.txt.tmp-${process.pid}`);
-writeFileSync(tmp, ENTRY, "utf8");
-renameSync(tmp, target);
+try {
+  writeFileSync(tmp, ENTRY, "utf8");
+  renameSync(tmp, target);
 
-const written = readFileSync(target, "utf8");
-if (written !== ENTRY) {
-  throw new Error("written entry.txt does not byte-match the intended line");
+  const written = readFileSync(target, "utf8");
+  if (written !== ENTRY) {
+    throw new Error("written entry.txt does not byte-match the intended line");
+  }
+} catch (err) {
+  try {
+    unlinkSync(tmp);
+  } catch {
+    // tmp already renamed away or never created; nothing to clean up
+  }
+  throw err;
 }
 console.log(`wrote ${target} (${chars} chars)`);
